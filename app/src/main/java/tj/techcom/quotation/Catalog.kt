@@ -3,7 +3,7 @@ package tj.techcom.quotation
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color
+import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,7 +82,7 @@ private fun makeEdgeBlackBackgroundWhite(source: File, outputDirectory: File): F
     val height = bitmap.height
     if (width < 2 || height < 2) { bitmap.recycle(); return source }
     fun isBackgroundPixel(color: Int): Boolean {
-        val r = Color.red(color); val g = Color.green(color); val b = Color.blue(color)
+        val r = AndroidColor.red(color); val g = AndroidColor.green(color); val b = AndroidColor.blue(color)
         return (r * 299 + g * 587 + b * 114) / 1000 <= 72
     }
     val visited = BooleanArray(width * height)
@@ -103,7 +103,7 @@ private fun makeEdgeBlackBackgroundWhite(source: File, outputDirectory: File): F
         val index = queue[head++]
         val x = index % width
         val y = index / width
-        bitmap.setPixel(x, y, Color.WHITE)
+        bitmap.setPixel(x, y, AndroidColor.WHITE)
         if (x > 0) addIfBackground(x - 1, y)
         if (x < width - 1) addIfBackground(x + 1, y)
         if (y > 0) addIfBackground(x, y - 1)
