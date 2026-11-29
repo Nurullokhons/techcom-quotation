@@ -1,7 +1,9 @@
 package tj.techcom.quotation
 
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -238,12 +241,17 @@ internal fun CatalogScreen(context: Context, onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     product.imageFile?.let { file ->
-                        AsyncImage(
-                            model = file,
-                            contentDescription = product.model,
-                            modifier = Modifier.fillMaxWidth().height(180.dp),
-                            contentScale = ContentScale.Fit
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(180.dp).background(Color.White),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AsyncImage(
+                                model = file,
+                                contentDescription = product.model,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
                     }
                     Text(product.description.ifBlank { "Описание отсутствует" })
                     Text("Категория: ${product.category} / ${product.subcategory}")
@@ -273,12 +281,17 @@ private fun CatalogProductCard(product: CatalogProduct, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AsyncImage(
-                model = product.imageFile,
-                contentDescription = product.model,
-                modifier = Modifier.height(76.dp).weight(0.30f),
-                contentScale = ContentScale.Fit
-            )
+            Box(
+                modifier = Modifier.height(76.dp).weight(0.30f).background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                AsyncImage(
+                    model = product.imageFile,
+                    contentDescription = product.model,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+            }
             Column(modifier = Modifier.weight(0.70f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(product.model, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
                 Text("${product.category} • ${product.subcategory}", style = MaterialTheme.typography.labelSmall)
