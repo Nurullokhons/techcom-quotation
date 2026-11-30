@@ -1,9 +1,6 @@
 package tj.techcom.quotation
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,7 +46,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
 import java.util.zip.ZipInputStream
 
 internal data class CatalogProduct(
@@ -72,54 +68,12 @@ internal data class CatalogLoadResult(
     val error: String? = null
 )
 
-private fun makeEdgeBlackBackgroundWhite(source: File, outputDirectory: File): File {
-    val output = File(outputDirectory, source.nameWithoutExtension + ".png")
-    if (output.exists() && output.lastModified() >= source.lastModified()) return output
-    val original = BitmapFactory.decodeFile(source.absolutePath) ?: return source
-    val bitmap = original.copy(Bitmap.Config.ARGB_8888, true)
-    original.recycle()
-    val width = bitmap.width
-    val height = bitmap.height
-    if (width < 2 || height < 2) { bitmap.recycle(); return source }
-    fun isBackgroundPixel(color: Int): Boolean {
-        val r = AndroidColor.red(color); val g = AndroidColor.green(color); val b = AndroidColor.blue(color)
-        return (r * 299 + g * 587 + b * 114) / 1000 <= 72
-    }
-    val visited = BooleanArray(width * height)
-    val queue = IntArray(width * height)
-    var head = 0
-    var tail = 0
-    fun addIfBackground(x: Int, y: Int) {
-        val index = y * width + x
-        if (!visited[index] && isBackgroundPixel(bitmap.getPixel(x, y))) {
-            visited[index] = true
-            queue[tail++] = index
-        }
-    }
-    for (x in 0 until width) { addIfBackground(x, 0); addIfBackground(x, height - 1) }
-    for (y in 1 until height - 1) { addIfBackground(0, y); addIfBackground(width - 1, y) }
-    if (tail == 0) { bitmap.recycle(); return source }
-    while (head < tail) {
-        val index = queue[head++]
-        val x = index % width
-        val y = index / width
-        bitmap.setPixel(x, y, AndroidColor.WHITE)
-        if (x > 0) addIfBackground(x - 1, y)
-        if (x < width - 1) addIfBackground(x + 1, y)
-        if (y > 0) addIfBackground(x, y - 1)
-        if (y < height - 1) addIfBackground(x, y + 1)
-    }
-    outputDirectory.mkdirs()
-    FileOutputStream(output).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    bitmap.recycle()
-    return output
-}
 internal suspend fun loadCatalog(context: Context): CatalogLoadResult = withContext(Dispatchers.IO) {
     try {
         val imageDirectory = File(context.filesDir, "catalog-images")
         if (!imageDirectory.exists()) imageDirectory.mkdirs()
 
-        val marker = File(imageDirectory, ".extracted")
+        val marker = File(imageDirectory, ".extracted_v2")
         if (!marker.exists()) {
             ZipInputStream(context.assets.open("catalog_images.zip").buffered()).use { zip ->
                 var entry = zip.nextEntry
@@ -146,8 +100,7 @@ internal suspend fun loadCatalog(context: Context): CatalogLoadResult = withCont
         for (i in 0 until array.length()) {
             val item = array.getJSONObject(i)
             val imageName = item.optString("image").takeIf { it.isNotBlank() && it != "null" }
-            val sourceImage = imageName?.let { File(imageDirectory, it) }?.takeIf { it.exists() }
-            val imageFile = sourceImage?.let { makeEdgeBlackBackgroundWhite(it, File(context.filesDir, "catalog-images-processed")) }
+            val imageFile = imageName?.let { File(imageDirectory, it) }?.takeIf { it.exists() }
 
             products += CatalogProduct(
                 id = item.optString("id"),
