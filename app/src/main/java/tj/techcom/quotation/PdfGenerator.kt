@@ -2,6 +2,16 @@ package tj.techcom.quotation
 
 import android.content.Context
 import android.content.Intent
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import java.io.FileInputStream
+import java.io.IOException
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -183,4 +193,68 @@ internal fun previewQuotationPdf(context: Context, file: File) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(view, "Просмотреть PDF"))
+}
+
+internal fun shareQuotationPdf(context: Context, file: File) {
+    val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "application/pdf"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(send, "Отправить КП"))
+}
+
+internal fun printQuotationPdf(context: Context, file: File) {
+    val printManager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
+    val attributes = PrintAttributes.Builder()
+        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+        .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+        .build()
+    printManager.print("КП-Techcom", QuotationPdfPrintAdapter(file), attributes)
+}
+
+private class QuotationPdfPrintAdapter(private val file: File) : PrintDocumentAdapter() {
+    override fun onLayout(
+        oldAttributes: PrintAttributes?,
+        newAttributes: PrintAttributes?,
+        cancellationSignal: CancellationSignal,
+        callback: LayoutResultCallback,
+        extras: Bundle?
+    ) {
+        if (cancellationSignal.isCanceled) {
+            callback.onLayoutCancelled()
+            return
+        }
+        val info = PrintDocumentInfo.Builder(file.name)
+            .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+            .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
+            .build()
+        callback.onLayoutFinished(info, true)
+    }
+
+    override fun onWrite(
+        pages: Array<out PageRange>,
+        destination: ParcelFileDescriptor,
+        cancellationSignal: CancellationSignal,
+        callback: WriteResultCallback
+    ) {
+        try {
+            FileInputStream(file).use { input ->
+                FileOutputStream(destination.fileDescriptor).use { output ->
+                    val buffer = ByteArray(8192)
+                    while (!cancellationSignal.isCanceled) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                    }
+                    output.flush()
+                }
+            }
+            if (cancellationSignal.isCanceled) callback.onWriteCancelled()
+            else callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+        } catch (error: IOException) {
+            callback.onWriteFailed(error.message)
+        }
+    }
 }

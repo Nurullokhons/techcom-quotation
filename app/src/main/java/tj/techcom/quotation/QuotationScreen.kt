@@ -26,6 +26,14 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Print
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -304,17 +312,23 @@ internal fun NewQuotationScreen(context: Context, initialQuotationJson: String? 
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        androidx.compose.material3.Button(
                             onClick = {
                                 runCatching {
                                     val saved = saveQuotationToHistory(context, serializeQuotation())
                                     quoteId = JSONObject(saved).optString("quoteId")
-                                    pdfMessage = "КП сохранено в истории. Его можно открыть и продолжить позже."
+                                    pdfMessage = "КП сохранено в истории."
                                 }.onFailure { pdfMessage = "Не удалось сохранить КП: " + it.message }
                             },
-                            modifier = Modifier.weight(0.8f)
-                        ) { Text("Сохранить КП") }
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Filled.Save, contentDescription = "Сохранить")
+                                Text("Сохранить", fontSize = 10.sp, maxLines = 1)
+                            }
+                        }
                         androidx.compose.material3.Button(
                             onClick = {
                                 if (lines.isEmpty()) pdfMessage = "Добавьте хотя бы одну позицию."
@@ -326,8 +340,52 @@ internal fun NewQuotationScreen(context: Context, initialQuotationJson: String? 
                                     previewQuotationPdf(context, pdf)
                                 }.onFailure { pdfMessage = "Не удалось создать PDF: " + it.message }
                             },
-                            modifier = Modifier.weight(1.2f)
-                        ) { Text("Сохранить и просмотреть PDF") }
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Filled.PictureAsPdf, contentDescription = "PDF")
+                                Text("PDF", fontSize = 10.sp, maxLines = 1)
+                            }
+                        }
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                if (lines.isEmpty()) pdfMessage = "Добавьте хотя бы одну позицию."
+                                else if (currency == "TJS" && (exchangeRate.toBigDecimalOrNull()?.compareTo(BigDecimal.ZERO) ?: -1) <= 0) pdfMessage = "Укажите корректный курс валюты."
+                                else runCatching {
+                                    val saved = saveQuotationToHistory(context, serializeQuotation())
+                                    quoteId = JSONObject(saved).optString("quoteId")
+                                    val pdf = createQuotationPdf(context, lines.toList(), clientOrganization, clientContact, clientPhone, clientAddress, currency, exchangeRate, taxIncluded, showHeader)
+                                    shareQuotationPdf(context, pdf)
+                                }.onFailure { pdfMessage = "Не удалось подготовить КП к отправке: " + it.message }
+                            },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Filled.Share, contentDescription = "Отправить")
+                                Text("Отправить", fontSize = 10.sp, maxLines = 1)
+                            }
+                        }
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                if (lines.isEmpty()) pdfMessage = "Добавьте хотя бы одну позицию."
+                                else if (currency == "TJS" && (exchangeRate.toBigDecimalOrNull()?.compareTo(BigDecimal.ZERO) ?: -1) <= 0) pdfMessage = "Укажите корректный курс валюты."
+                                else runCatching {
+                                    val saved = saveQuotationToHistory(context, serializeQuotation())
+                                    quoteId = JSONObject(saved).optString("quoteId")
+                                    val pdf = createQuotationPdf(context, lines.toList(), clientOrganization, clientContact, clientPhone, clientAddress, currency, exchangeRate, taxIncluded, showHeader)
+                                    printQuotationPdf(context, pdf)
+                                }.onFailure { pdfMessage = "Не удалось открыть печать: " + it.message }
+                            },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Filled.Print, contentDescription = "Печать")
+                                Text("Печать", fontSize = 10.sp, maxLines = 1)
+                            }
+                        }
                     }
                 }
             }
@@ -618,16 +676,3 @@ internal fun NewQuotationScreen(context: Context, initialQuotationJson: String? 
                     onClick = {
                         val id = "manual-${System.currentTimeMillis()}"
                         val priceUsd = if (newModelPrice.isBlank()) "" else enteredPriceToUsd(newModelPrice, currency, exchangeRate)
-                        lines.add(QuotationLine(id, newModelName.trim(), newModelUnit.trim().ifBlank { "шт." }, "", null, 1, priceUsd))
-                        showNewModelDialog = false
-                        newModelName = ""
-                        newModelUnit = "шт."
-                        newModelPrice = ""
-                        search = ""
-                    }
-                ) { Text("Добавить") }
-            },
-            dismissButton = { TextButton(onClick = { showNewModelDialog = false }) { Text("Отмена") } }
-        )
-    }
-}
