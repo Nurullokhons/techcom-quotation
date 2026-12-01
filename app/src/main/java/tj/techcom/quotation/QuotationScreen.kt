@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -60,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.ImeAction
@@ -617,3 +617,74 @@ internal fun NewQuotationScreen(context: Context, initialQuotationJson: String? 
                                     }
                                 )
                             }
+                        }
+                    }
+                    Text("Валюта коммерческого предложения", fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { currency = "USD" }) { Text(if (currency == "USD") "✓ USD" else "USD") }
+                        TextButton(onClick = { currency = "TJS" }) { Text(if (currency == "TJS") "✓ TJS" else "TJS") }
+                    }
+                    if (currency == "TJS") {
+                        OutlinedTextField(
+                            value = exchangeRate,
+                            onValueChange = { if (it.matches(Regex("^\\d{0,9}([.,]\\d{0,6})?$"))) exchangeRate = it.replace(',', '.') },
+                            label = { Text("Курс: 1 USD = ? TJS") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        )
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(checked = showHeader, onCheckedChange = { showHeader = it })
+                        Text("С шапкой (TECHCOM, контакты и Hikvision)")
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(checked = taxIncluded, onCheckedChange = { taxIncluded = it })
+                        Text(if (taxIncluded) "Цены указаны с учётом налогов" else "Цены указаны без учёта налогов")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showDetailsDialog = false },
+                    enabled = currency == "USD" || (exchangeRate.toBigDecimalOrNull()?.compareTo(BigDecimal.ZERO) ?: -1) > 0
+                ) { Text("Готово") }
+            }
+        )
+    }
+
+    if (showNewModelDialog) {
+        AlertDialog(
+            onDismissRequest = { showNewModelDialog = false },
+            title = { Text("Новая модель") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = newModelName, onValueChange = { newModelName = it }, label = { Text("Название модели") }, singleLine = true)
+                    OutlinedTextField(value = newModelUnit, onValueChange = { newModelUnit = it }, label = { Text("Единица измерения") }, singleLine = true)
+                    OutlinedTextField(
+                        value = newModelPrice,
+                        onValueChange = { if (it.matches(Regex("^\\d{0,12}([.,]\\d{0,4})?$"))) newModelPrice = it.replace(',', '.') },
+                        label = { Text("Цена, $currencyLabel") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newModelName.isNotBlank() && (newModelPrice.isBlank() || currency == "USD" || (exchangeRate.toBigDecimalOrNull()?.compareTo(BigDecimal.ZERO) ?: -1) > 0),
+                    onClick = {
+                        val id = "manual-${System.currentTimeMillis()}"
+                        val priceUsd = if (newModelPrice.isBlank()) "" else enteredPriceToUsd(newModelPrice, currency, exchangeRate)
+                        lines.add(QuotationLine(id, newModelName.trim(), newModelUnit.trim().ifBlank { "шт." }, "", null, 1, priceUsd))
+                        showNewModelDialog = false
+                        newModelName = ""
+                        newModelUnit = "шт."
+                        newModelPrice = ""
+                        search = ""
+                    }
+                ) { Text("Добавить") }
+            },
+            dismissButton = { TextButton(onClick = { showNewModelDialog = false }) { Text("Отмена") } }
+        )
+    }
+}

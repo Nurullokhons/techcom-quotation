@@ -2,14 +2,14 @@ package tj.techcom.quotation
 
 import android.content.Context
 import android.content.Intent
-import android.print.PrintAttributes
-import android.print.PrintDocumentAdapter
-import android.print.PrintDocumentInfo
-import android.print.PrintManager
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
 import java.io.FileInputStream
 import java.io.IOException
 import android.graphics.BitmapFactory
