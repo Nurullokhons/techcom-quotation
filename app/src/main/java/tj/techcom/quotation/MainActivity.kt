@@ -103,6 +103,8 @@ private data class HomeSection(
 private fun TechcomApp() {
     var currentScreen by remember { mutableStateOf(AppScreen.HOME) }
     var quotationToEdit by remember { mutableStateOf<String?>(null) }
+    var showQuotationStartDialog by remember { mutableStateOf(false) }
+    var restoreDraftOnOpen by remember { mutableStateOf(true) }
     val context = LocalContext.current
 
     BackHandler(enabled = currentScreen != AppScreen.HOME) {
@@ -110,10 +112,13 @@ private fun TechcomApp() {
     }
 
     when (currentScreen) {
-        AppScreen.HOME -> HomeScreen(onOpen = { currentScreen = it })
+        AppScreen.HOME -> HomeScreen(onOpen = {
+            if (it == AppScreen.NEW_QUOTATION) showQuotationStartDialog = true else currentScreen = it
+        })
         AppScreen.NEW_QUOTATION -> NewQuotationScreen(
             context = context,
             initialQuotationJson = quotationToEdit,
+            restoreDraft = restoreDraftOnOpen,
             onBack = {
                 quotationToEdit = null
                 currentScreen = AppScreen.HOME
@@ -139,6 +144,31 @@ private fun TechcomApp() {
             title = "Настройки",
             description = "Здесь будут настраиваться валюта, курс валюты и параметры коммерческого предложения.",
             onBack = { currentScreen = AppScreen.HOME }
+        )
+    }
+
+    if (showQuotationStartDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showQuotationStartDialog = false },
+            title = { Text("Новое КП") },
+            text = { Text("Что будем делать с коммерческим предложением?") },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.TextButton(onClick = {
+                        quotationToEdit = null
+                        restoreDraftOnOpen = true
+                        showQuotationStartDialog = false
+                        currentScreen = AppScreen.NEW_QUOTATION
+                    }) { Text("Продолжить") }
+                    androidx.compose.material3.Button(onClick = {
+                        quotationToEdit = null
+                        restoreDraftOnOpen = false
+                        showQuotationStartDialog = false
+                        currentScreen = AppScreen.NEW_QUOTATION
+                    }) { Text("Новое") }
+                }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { showQuotationStartDialog = false }) { Text("Отмена") } }
         )
     }
 }

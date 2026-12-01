@@ -102,7 +102,7 @@ private fun enteredPriceToUsd(value: String, currency: String, rate: String): St
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun NewQuotationScreen(context: Context, initialQuotationJson: String? = null, onBack: () -> Unit) {
+internal fun NewQuotationScreen(context: Context, initialQuotationJson: String? = null, restoreDraft: Boolean = true, onBack: () -> Unit) {
     var products by remember { mutableStateOf<List<CatalogProduct>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
@@ -127,6 +127,7 @@ internal fun NewQuotationScreen(context: Context, initialQuotationJson: String? 
     var draftRestored by remember { mutableStateOf(false) }
     var quoteId by remember { mutableStateOf("") }
     val lines = remember { mutableStateListOf<QuotationLine>() }
+    val priceInputValues = remember { mutableStateMapOf<String, String>() }
     val itemBounds = remember { mutableStateMapOf<String, Pair<Float, Float>>() }
     var draggingLineId by remember { mutableStateOf<String?>(null) }
     var dragOffsetY by remember { mutableStateOf(0f) }
@@ -137,8 +138,7 @@ internal fun NewQuotationScreen(context: Context, initialQuotationJson: String? 
         products = result.products
         loadError = result.error
 
-        val saved = initialQuotationJson ?: context.getSharedPreferences("quotation_draft", Context.MODE_PRIVATE)
-            .getString("draft", null)
+        val saved = initialQuotationJson ?: if (restoreDraft) context.getSharedPreferences("quotation_draft", Context.MODE_PRIVATE).getString("draft", null) else null
         if (!saved.isNullOrBlank()) {
             runCatching {
                 val root = JSONObject(saved)
@@ -174,6 +174,8 @@ internal fun NewQuotationScreen(context: Context, initialQuotationJson: String? 
         loading = false
         draftRestored = true
     }
+
+    LaunchedEffect(currency, exchangeRate) { priceInputValues.clear() }
 
     LaunchedEffect(lines.toList(), clientOrganization, clientContact, clientPhone, clientAddress, currency, priceType, exchangeRate, taxIncluded, showHeader, quoteId, draftRestored) {
         if (draftRestored) {
@@ -544,11 +546,13 @@ internal fun NewQuotationScreen(context: Context, initialQuotationJson: String? 
                                     Icon(Icons.Default.Remove, contentDescription = "Уменьшить")
                                 }
                                 OutlinedTextField(
-                                    value = line.quantity.toString(),
+                                    value = if (line.quantity <= 0) "" else line.quantity.toString(),
                                     onValueChange = { value ->
-                                        val qty = value.toIntOrNull()
-                                        if (qty != null && qty > 0 && qty < 100000) lines[index] = line.copy(quantity = qty)
-                                        if (value.isEmpty()) lines[index] = line.copy(quantity = 1)
+                                        if (value.isEmpty()) lines[index] = line.copy(quantity = 0)
+                                        else if (value.all { it.isDigit() }) {
+                                            val qty = value.toIntOrNull()
+                                            if (qty != null && qty < 100000) lines[index] = line.copy(quantity = qty)
+                                        }
                                     },
                                     modifier = Modifier.width(82.dp),
                                     singleLine = true,
@@ -563,10 +567,11 @@ internal fun NewQuotationScreen(context: Context, initialQuotationJson: String? 
                                 fontWeight = FontWeight.Medium
                             )
                             OutlinedTextField(
-                                value = displayPrice(line.price, currency, exchangeRate),
+                                value = priceInputValues[line.id] ?: displayPrice(line.price, currency, exchangeRate),
                                 onValueChange = { value ->
                                     if (value.matches(Regex("^\\d{0,12}([.,]\\d{0,4})?$"))) {
-                                        lines[index] = line.copy(price = enteredPriceToUsd(value, currency, exchangeRate))
+                                        priceInputValues[line.id] = value
+                                        lines[index] = line.copy(price = if (value.isBlank()) "" else enteredPriceToUsd(value, currency, exchangeRate))
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
